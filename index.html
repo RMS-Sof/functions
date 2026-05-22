@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Function Plotter</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f6f2;
+    --surface: #ffffff;
+    --surface2: #f1f0eb;
+    --border: rgba(0,0,0,0.10);
+    --border2: rgba(0,0,0,0.18);
+    --text: #1a1a18;
+    --text2: #5f5e5a;
+    --text3: #9a9890;
+    --accent: #185FA5;
+    --accent-light: #378ADD;
+    --accent-hover: #0c447c;
+    --mono: 'Courier New', Courier, monospace;
+    --sans: 'Georgia', serif;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --curve: #378ADD;
+    --grid: rgba(0,0,0,0.06);
+    --axis: rgba(0,0,0,0.22);
+    --axis-lbl: #888780;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a;
+      --surface: #252523;
+      --surface2: #2e2e2b;
+      --border: rgba(255,255,255,0.09);
+      --border2: rgba(255,255,255,0.18);
+      --text: #e8e6df;
+      --text2: #b4b2a9;
+      --text3: #6e6d69;
+      --accent: #378ADD;
+      --accent-light: #5ba0e8;
+      --accent-hover: #185FA5;
+      --curve: #5ba0e8;
+      --grid: rgba(255,255,255,0.06);
+      --axis: rgba(255,255,255,0.22);
+      --axis-lbl: #888780;
+    }
+  }
+
+  html, body {
+    height: 100%;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  .layout {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem 3rem;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 2rem;
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  header span {
+    font-size: 13px;
+    color: var(--text3);
+  }
+
+  /* Input row */
+  .input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .fn-label {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text2);
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+    white-space: nowrap;
+    font-family: var(--mono);
+  }
+
+  .fn-input {
+    flex: 1;
+    font-size: 15px;
+    font-family: var(--mono);
+    padding: 10px 14px;
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+
+  .fn-input:focus {
+    border-color: var(--accent-light);
+    box-shadow: 0 0 0 3px rgba(55,138,221,0.15);
+  }
+
+  .plot-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 22px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .15s;
+  }
+
+  .plot-btn:hover { background: var(--accent-hover); }
+  .plot-btn i { font-size: 17px; }
+
+  .error-msg {
+    min-height: 20px;
+    font-size: 13px;
+    color: #E24B4A;
+    margin-bottom: 8px;
+    padding-left: 2px;
+  }
+
+  /* Syntax help */
+  .syntax-help {
+    font-size: 12px;
+    color: var(--text3);
+    margin-bottom: 14px;
+    line-height: 1.7;
+  }
+  .syntax-help code {
+    font-family: var(--mono);
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 4px;
+    color: var(--text2);
+    font-size: 11.5px;
+  }
+
+  /* Presets */
+  .presets-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--text3);
+    margin-bottom: 7px;
+  }
+
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 1.25rem;
+  }
+
+  .preset-btn {
+    font-size: 12px;
+    font-family: var(--mono);
+    padding: 5px 13px;
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    background: var(--surface);
+    color: var(--text2);
+    cursor: pointer;
+    transition: border-color .12s, color .12s, background .12s;
+  }
+
+  .preset-btn:hover {
+    border-color: var(--accent-light);
+    color: var(--accent);
+    background: var(--surface2);
+  }
+
+  /* Canvas / plot area */
+  .plot-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    position: relative;
+    margin-bottom: 1rem;
+  }
+
+  .plot-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .toolbar-label {
+    font-size: 12px;
+    color: var(--text3);
+    margin-right: 2px;
+  }
+
+  .zoom-btn {
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border2);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .12s;
+  }
+
+  .zoom-btn:hover { background: var(--bg); }
+
+  .range-val {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text2);
+    margin-left: 4px;
+  }
+
+  .pan-sep {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 420px;
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Tooltip */
+  #tooltip {
+    position: absolute;
+    pointer-events: none;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    display: none;
+    z-index: 10;
+    white-space: nowrap;
+  }
+
+  /* Info cards */
+  .info-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 1rem;
+  }
+
+  @media (max-width: 520px) {
+    .info-row { grid-template-columns: 1fr; }
+  }
+
+  .info-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+
+  .info-card-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: .09em;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+
+  .info-card-val {
+    font-size: 14px;
+    font-family: var(--mono);
+    color: var(--text);
+    line-height: 1.6;
+    word-break: break-word;
+  }
+
+  /* Key color dot */
+  .curve-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background: var(--curve);
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+
+  footer {
+    margin-top: 2rem;
+    font-size: 12px;
+    color: var(--text3);
+    text-align: center;
+    line-height: 2;
+  }
+  footer code {
+    font-family: var(--mono);
+    background: var(--surface2);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <header>
+    <h1><i class="ti ti-chart-line" style="font-size:22px;vertical-align:-3px;margin-right:6px;color:var(--accent)"></i>Function Plotter</h1>
+    <span>radicals · fractions · combinations</span>
+  </header>
+
+  <div class="input-row">
+    <span class="fn-label">f(x) =</span>
+    <input class="fn-input" id="fnInput" type="text"
+      placeholder="e.g. sqrt(x^2 - 4) / (x - 1)"
+      value="sqrt(x)"
+      spellcheck="false" autocomplete="off" />
+    <button class="plot-btn" onclick="plotFn()">
+      <i class="ti ti-player-play"></i> Plot
+    </button>
+  </div>
+
+  <div class="error-msg" id="errMsg"></div>
+
+  <div class="syntax-help">
+    <strong>Syntax:</strong>
+    <code>sqrt(…)</code> &nbsp;
+    <code>^</code> power &nbsp;
+    <code>abs(…)</code> &nbsp;
+    <code>ln(x)</code> &nbsp;
+    <code>log(x)</code> &nbsp;
+    <code>sin cos tan</code> &nbsp;
+    <code>exp(x)</code> &nbsp;
+    <code>pi</code> &nbsp;
+    <code>e</code> &nbsp;·&nbsp;
+    Hover over the graph to read values.
+  </div>
+
+  <div class="presets-label">Quick examples</div>
+  <div class="presets">
+    <button class="preset-btn" onclick="setFn('sqrt(x)')">√x</button>
+    <button class="preset-btn" onclick="setFn('1/x')">1/x</button>
+    <button class="preset-btn" onclick="setFn('sqrt(x-2)/(x+1)')">√(x−2)/(x+1)</button>
+    <button class="preset-btn" onclick="setFn('sqrt(4-x^2)')">√(4−x²)</button>
+    <button class="preset-btn" onclick="setFn('1/sqrt(x)')">1/√x</button>
+    <button class="preset-btn" onclick="setFn('ln(x)')">ln(x)</button>
+    <button class="preset-btn" onclick="setFn('sqrt(x^2-9)/(x-3)')">√(x²−9)/(x−3)</button>
+    <button class="preset-btn" onclick="setFn('x/(x^2-1)')">x/(x²−1)</button>
+    <button class="preset-btn" onclick="setFn('sqrt(x+3)/(x^2-x-6)')">√(x+3)/(x²−x−6)</button>
+    <button class="preset-btn" onclick="setFn('abs(x)/x')">|x|/x</button>
+    <button class="preset-btn" onclick="setFn('sin(x)/x')">sin(x)/x</button>
+    <button class="preset-btn" onclick="setFn('1/(1+exp(-x))')">sigmoid</button>
+  </div>
+
+  <div class="plot-section">
+    <div class="plot-toolbar">
+      <span class="toolbar-label">Zoom</span>
+      <button class="zoom-btn" onclick="zoom(0.55)" title="Zoom in"><i class="ti ti-plus"></i></button>
+      <button class="zoom-btn" onclick="zoom(1.8)" title="Zoom out"><i class="ti ti-minus"></i></button>
+      <button class="zoom-btn" onclick="resetZoom()" title="Reset view"><i class="ti ti-refresh"></i></button>
+      <div class="pan-sep"></div>
+      <span class="toolbar-label">Pan</span>
+      <button class="zoom-btn" onclick="pan(-0.3)" title="Pan left"><i class="ti ti-arrow-left"></i></button>
+      <button class="zoom-btn" onclick="pan(0.3)" title="Pan right"><i class="ti ti-arrow-right"></i></button>
+      <span class="range-val" id="rangeLabel">x ∈ [−10, 10]</span>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="plot"></canvas>
+      <div id="tooltip"></div>
+    </div>
+  </div>
+
+  <div class="info-row">
+    <div class="info-card">
+      <div class="info-card-label">Function</div>
+      <div class="info-card-val" id="fnDisplay">
+        <span class="curve-dot"></span>f(x) = √x
+      </div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-label">Domain</div>
+      <div class="info-card-val" id="domainDisplay">—</div>
+    </div>
+  </div>
+
+  <div class="info-row">
+    <div class="info-card">
+      <div class="info-card-label">Visible y-range</div>
+      <div class="info-card-val" id="yRangeDisplay">—</div>
+    </div>
+    <div class="info-card">
+      <div class="info-card-label">Notable points</div>
+      <div class="info-card-val" id="notableDisplay">—</div>
+    </div>
+  </div>
+
+  <footer>
+    Supported: <code>sqrt · abs · sin · cos · tan · ln · log · exp · pi · e</code> &nbsp;·&nbsp; Use <code>^</code> for powers
+  </footer>
+</div>
+
+<script>
+(function () {
+  let xMin = -10, xMax = 10;
+  let lastYMin = -5, lastYMax = 5;
+  let lastRaw = '';
+
+  const canvas = document.getElementById('plot');
+  const ctx = canvas.getContext('2d');
+  const tooltip = document.getElementById('tooltip');
+  const wrap = document.getElementById('canvasWrap');
+
+  /* ── Resize ── */
+  function resize() {
+    canvas.width = wrap.clientWidth * window.devicePixelRatio;
+    canvas.height = wrap.clientHeight * window.devicePixelRatio;
+    canvas.style.width = wrap.clientWidth + 'px';
+    canvas.style.height = wrap.clientHeight + 'px';
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+  }
+
+  /* ── Dark mode check ── */
+  function isDark() {
+    return matchMedia('(prefers-color-scheme: dark)').matches;
+  }
+
+  /* ── Helpers ── */
+  function setFn(f) {
+    document.getElementById('fnInput').value = f;
+    plotFn();
+  }
+
+  function zoom(factor) {
+    const cx = (xMin + xMax) / 2;
+    const hw = (xMax - xMin) / 2 * factor;
+    xMin = cx - hw; xMax = cx + hw;
+    updateRangeLabel();
+    plotFn(false);
+  }
+
+  function pan(frac) {
+    const d = (xMax - xMin) * frac;
+    xMin += d; xMax += d;
+    updateRangeLabel();
+    plotFn(false);
+  }
+
+  function resetZoom() {
+    xMin = -10; xMax = 10;
+    updateRangeLabel();
+    plotFn(false);
+  }
+
+  function updateRangeLabel() {
+    const l = xMin.toFixed(1).replace('-', '−');
+    const r = xMax.toFixed(1);
+    document.getElementById('rangeLabel').textContent = `x ∈ [${l}, ${r}]`;
+  }
+
+  /* ── Expression → JS ── */
+  function toJS(expr) {
+    return expr
+      .replace(/\^/g, '**')
+      .replace(/\bsqrt\b/g, 'Math.sqrt')
+      .replace(/\babs\b/g, 'Math.abs')
+      .replace(/\bsin\b/g, 'Math.sin')
+      .replace(/\bcos\b/g, 'Math.cos')
+      .replace(/\btan\b/g, 'Math.tan')
+      .replace(/\bln\b/g, 'Math.log')
+      .replace(/\blog\b/g, 'Math.log10')
+      .replace(/\bexp\b/g, 'Math.exp')
+      .replace(/\bpi\b/gi, 'Math.PI')
+      .replace(/\be\b/g, 'Math.E')
+      .replace(/(\d)(x)/g, '$1*x')
+      .replace(/\)\s*\(/g, ')*(');
+  }
+
+  function evalAt(jsExpr, x) {
+    try {
+      const fn = new Function('x', '"use strict"; return (' + jsExpr + ');');
+      const v = fn(x);
+      if (typeof v !== 'number' || isNaN(v) || !isFinite(v)) return null;
+      return v;
+    } catch { return null; }
+  }
+
+  /* ── Domain analysis ── */
+  function analyzeDomain(jsExpr, rawExpr) {
+    const scanMin = -200, scanMax = 200;
+    const scanSteps = 40000;
+    const scanStep = (scanMax - scanMin) / scanSteps;
+
+    let segments = [];
+    let inSeg = false, segStart = null, prevX = null;
+
+    for (let i = 0; i <= scanSteps; i++) {
+      const x = scanMin + i * scanStep;
+      const v = evalAt(jsExpr, x);
+      const valid = v !== null;
+      if (valid && !inSeg) { inSeg = true; segStart = x; }
+      else if (!valid && inSeg) { segments.push({ start: segStart, end: prevX }); inSeg = false; }
+      if (valid) prevX = x;
+    }
+    if (inSeg && prevX !== null) segments.push({ start: segStart, end: prevX });
+
+    // Merge near-adjacent segments (floating-point gaps)
+    const merged = [];
+    for (const s of segments) {
+      if (merged.length && (s.start - merged[merged.length - 1].end) < 0.08) {
+        merged[merged.length - 1].end = s.end;
+      } else merged.push({ ...s });
+    }
+
+    function fmt(v, dir) {
+      if (dir === 'start' && Math.abs(v - scanMin) < 0.5) return '−∞';
+      if (dir === 'end' && Math.abs(v - scanMax) < 0.5) return '+∞';
+      const r = Math.round(v * 1000) / 1000;
+      return r % 1 === 0 ? String(r) : r.toFixed(3).replace(/\.?0+$/, '');
+    }
+
+    if (!merged.length) return 'Empty (no real values)';
+
+    const parts = merged.map(s => {
+      const l = fmt(s.start, 'start'), r = fmt(s.end, 'end');
+      if (l === r) return `{${l}}`;
+      const lb = l === '−∞' ? '(' : '[';
+      const rb = r === '+∞' ? ')' : ']';
+      return `${lb}${l}, ${r}${rb}`;
+    });
+
+    const excluded = detectExclusions(jsExpr, merged);
+    const excStr = excluded.length
+      ? ' \\ {' + excluded.map(x => (x % 1 === 0 ? x : x.toFixed(3))).join(', ') + '}'
+      : '';
+
+    return parts.join(' ∪ ') + excStr;
+  }
+
+  function detectExclusions(jsExpr, segments) {
+    const zeros = [];
+    const step = 0.005;
+    for (const seg of segments) {
+      for (let x = seg.start; x <= seg.end; x += step) {
+        const rx = Math.round(x * 100) / 100;
+        if (zeros.includes(rx)) continue;
+        const left = evalAt(jsExpr, rx - 0.0001);
+        const right = evalAt(jsExpr, rx + 0.0001);
+        const at = evalAt(jsExpr, rx);
+        if (at === null && left !== null && right !== null) zeros.push(rx);
+        else if (left !== null && right !== null && at !== null) {
+          const jump = Math.abs(right - left);
+          if (jump > 500) zeros.push(rx);
+        }
+      }
+    }
+    return zeros;
+  }
+
+  /* ── Notable points ── */
+  function findNotable(jsExpr) {
+    const notes = [];
+    const atZero = evalAt(jsExpr, 0);
+    if (atZero !== null) notes.push(`y-intercept: (0, ${+atZero.toFixed(4)})`);
+
+    // x-intercepts (scan for sign changes)
+    const step = 0.1;
+    for (let x = -100; x < 100; x += step) {
+      const v1 = evalAt(jsExpr, x), v2 = evalAt(jsExpr, x + step);
+      if (v1 !== null && v2 !== null && v1 * v2 < 0) {
+        // bisect
+        let a = x, b = x + step;
+        for (let k = 0; k < 30; k++) {
+          const m = (a + b) / 2;
+          const vm = evalAt(jsExpr, m);
+          if (vm === null) break;
+          if (v1 * vm < 0) b = m; else a = m;
+        }
+        const root = +((a + b) / 2).toFixed(4);
+        if (!notes.find(n => n.includes(`(${root},`))) {
+          notes.push(`x-intercept: (${root}, 0)`);
+        }
+      }
+    }
+
+    return notes.slice(0, 3).join('\n') || '—';
+  }
+
+  /* ── Nice axis ticks ── */
+  function niceAxis(min, max, n) {
+    const range = max - min;
+    const rawStep = range / n;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / mag;
+    const nice = norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10;
+    const step = nice * mag;
+    const start = Math.ceil(min / step) * step;
+    const ticks = [];
+    for (let v = start; v <= max + 1e-9; v += step)
+      ticks.push(Math.round(v * 1e10) / 1e10);
+    return ticks;
+  }
+
+  /* ── Main plot ── */
+  function plotFn(updateInfo = true) {
+    resize();
+    const raw = document.getElementById('fnInput').value.trim();
+    const errEl = document.getElementById('errMsg');
+    errEl.textContent = '';
+
+    if (!raw) { ctx.clearRect(0, 0, canvas.width, canvas.height); return; }
+
+    const jsExpr = toJS(raw);
+
+    try { new Function('x', '"use strict"; return (' + jsExpr + ');')(1); }
+    catch (e) { errEl.textContent = '⚠ Syntax error — check your expression.'; return; }
+
+    lastRaw = raw;
+
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+    const dark = isDark();
+
+    const textColor  = dark ? '#b4b2a9' : '#5f5e5a';
+    const gridColor  = dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.06)';
+    const axisColor  = dark ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.22)';
+    const curveColor = dark ? '#5ba0e8' : '#185FA5';
+    const bgColor    = dark ? '#252523' : '#ffffff';
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(0, 0, W, H);
+
+    // Sample
+    const STEPS = 2000;
+    const dx = (xMax - xMin) / STEPS;
+    const ys = Array.from({ length: STEPS + 1 }, (_, i) => evalAt(jsExpr, xMin + i * dx));
+
+    const validYs = ys.filter(v => v !== null);
+    if (!validYs.length) {
+      errEl.textContent = 'Function has no real values in this window. Try zooming out.';
+      return;
+    }
+
+    validYs.sort((a, b) => a - b);
+    const trim = Math.max(1, Math.floor(validYs.length * 0.02));
+    const slice = validYs.slice(trim, validYs.length - trim);
+    let yMin = slice[0], yMax = slice[slice.length - 1];
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+    const pad = (yMax - yMin) * 0.13;
+    yMin -= pad; yMax += pad;
+    lastYMin = yMin; lastYMax = yMax;
+
+    const px = x => (x - xMin) / (xMax - xMin) * W;
+    const py = y => H - (y - yMin) / (yMax - yMin) * H;
+
+    // Grid
+    const xTicks = niceAxis(xMin, xMax, 9);
+    const yTicks = niceAxis(yMin, yMax, 8);
+
+    ctx.strokeStyle = gridColor;
+    ctx.lineWidth = 0.5;
+    for (const tx of xTicks) { ctx.beginPath(); ctx.moveTo(px(tx), 0); ctx.lineTo(px(tx), H); ctx.stroke(); }
+    for (const ty of yTicks) { ctx.beginPath(); ctx.moveTo(0, py(ty)); ctx.lineTo(W, py(ty)); ctx.stroke(); }
+
+    // Axes
+    const x0 = Math.max(0, Math.min(W, px(0)));
+    const y0 = Math.max(0, Math.min(H, py(0)));
+    ctx.strokeStyle = axisColor; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(x0, 0); ctx.lineTo(x0, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(W, y0); ctx.stroke();
+
+    // Arrows
+    ctx.fillStyle = axisColor;
+    const arr = (ax, ay, dir) => {
+      ctx.beginPath();
+      if (dir === 'r') { ctx.moveTo(ax, ay); ctx.lineTo(ax-9, ay-4); ctx.lineTo(ax-9, ay+4); }
+      else { ctx.moveTo(ax, ay); ctx.lineTo(ax-4, ay+9); ctx.lineTo(ax+4, ay+9); }
+      ctx.closePath(); ctx.fill();
+    };
+    arr(W - 2, y0, 'r');
+    arr(x0, 2, 'u');
+
+    // Tick labels
+    ctx.font = '11px Courier New, monospace';
+    ctx.fillStyle = textColor;
+
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (const tx of xTicks) {
+      if (Math.abs(tx) < 0.0001) continue;
+      const lbl = tx % 1 === 0 ? tx : tx.toFixed(1);
+      ctx.fillText(lbl, px(tx), Math.min(H - 16, y0 + 5));
+    }
+
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (const ty of yTicks) {
+      if (Math.abs(ty) < 0.0001) continue;
+      const lbl = ty % 1 === 0 ? ty : ty.toFixed(1);
+      ctx.fillText(lbl, Math.max(32, x0 - 5), py(ty));
+    }
+
+    // Axis labels
+    ctx.font = 'italic 13px Georgia, serif';
+    ctx.fillStyle = textColor; ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left'; ctx.fillText('y', x0 + 6, 12);
+    ctx.fillText('x', W - 12, y0 - 10);
+
+    // Curve
+    ctx.strokeStyle = curveColor;
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    let drawing = false;
+    ctx.beginPath();
+    for (let i = 0; i <= STEPS; i++) {
+      const yv = ys[i];
+      if (yv === null || yv < yMin - 1e8 || yv > yMax + 1e8) { drawing = false; continue; }
+      const cx2 = px(xMin + i * dx), cy = py(yv);
+
+      if (drawing && i > 0 && ys[i-1] !== null) {
+        const jump = Math.abs(yv - ys[i-1]) / (yMax - yMin);
+        if (jump > 0.25) { ctx.stroke(); ctx.beginPath(); drawing = false; }
+      }
+
+      if (!drawing) { ctx.moveTo(cx2, cy); drawing = true; }
+      else ctx.lineTo(cx2, cy);
+    }
+    ctx.stroke();
+
+    // Update info
+    if (updateInfo) {
+      document.getElementById('fnDisplay').innerHTML =
+        `<span class="curve-dot"></span>f(x) = ${raw}`;
+      document.getElementById('domainDisplay').textContent =
+        analyzeDomain(jsExpr, raw);
+      document.getElementById('yRangeDisplay').textContent =
+        `[${yMin.toFixed(3)}, ${yMax.toFixed(3)}]`;
+      document.getElementById('notableDisplay').style.whiteSpace = 'pre';
+      document.getElementById('notableDisplay').textContent =
+        findNotable(jsExpr);
+    }
+  }
+
+  /* ── Tooltip on hover ── */
+  wrap.addEventListener('mousemove', function (e) {
+    const raw = document.getElementById('fnInput').value.trim();
+    if (!raw) return;
+    const jsExpr = toJS(raw);
+    const rect = wrap.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const W = wrap.clientWidth, H = wrap.clientHeight;
+
+    const x = xMin + (mx / W) * (xMax - xMin);
+    const yv = evalAt(jsExpr, x);
+
+    if (yv === null) { tooltip.style.display = 'none'; return; }
+
+    const cx = mx, cy = H - (yv - lastYMin) / (lastYMax - lastYMin) * H;
+    if (Math.abs(my - cy) > 22) { tooltip.style.display = 'none'; return; }
+
+    tooltip.textContent = `(${x.toFixed(3)}, ${yv.toFixed(3)})`;
+    tooltip.style.display = 'block';
+    tooltip.style.left = (mx + 12) + 'px';
+    tooltip.style.top = (cy - 16) + 'px';
+  });
+
+  wrap.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+
+  /* ── Keyboard shortcut ── */
+  document.getElementById('fnInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') plotFn();
+  });
+
+  /* ── Scroll to zoom ── */
+  wrap.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    zoom(e.deltaY > 0 ? 1.12 : 0.88);
+  }, { passive: false });
+
+  /* ── Expose globals ── */
+  window.plotFn = plotFn;
+  window.setFn = setFn;
+  window.zoom = zoom;
+  window.pan = pan;
+  window.resetZoom = resetZoom;
+
+  /* ── Init ── */
+  resize();
+  plotFn();
+  window.addEventListener('resize', () => { resize(); plotFn(false); });
+})();
+</script>
+</body>
+</html>
